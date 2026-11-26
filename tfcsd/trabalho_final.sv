@@ -188,6 +188,34 @@ module trabalho_final (
     logic [7:0] ascii_unidade;
     assign ascii_unidade = ({4'h0, set_point_unidade}) + 8'h30;
 
+    logic clk_1hz;
+    divisor_clock #(.DIVISOR(100_000_000), .DUTY_CYCLE(50) ) divisor_clock_1hz_inst (
+        .clk_in(clock),
+        .clk_out(clk_1hz)
+    );
+
+    logic [15:0] cont_time;
+     contador #(.MAX_VALUE(65535)) contador_1hz_inst (
+        .clk(clk_1hz),
+        .rst(reset),
+        .cont(cont_time)
+    );
+
+
+    logic [11:0] max_temp;
+    logic [11:0] min_temp;
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset) begin
+            max_temp = '0;
+            min_temp = 12'd2047;
+        end
+        else if(cont_time > 16'd4) begin
+            if (temp_data > max_temp) max_temp <= temp_data;
+            if (temp_data < min_temp) min_temp <= temp_data;
+        end
+    end
+
 
     uart_msg #(.MSG_TYPE(1)) uart_msg_inst (
         .clock(clock),
