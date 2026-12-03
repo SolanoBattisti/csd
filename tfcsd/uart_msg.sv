@@ -98,13 +98,6 @@ module uart_msg #(
         end
     endgenerate
 
-    // ASCII FOR EACH DIGIT OF THE MESSAGE (FROM LAST TO FIRST DIGIT), EACH ATTACHED TO THE START AND STOP BITS
-    assign full_tx_data =  {{1'b1, 8'h0A, 1'b0}, {1'b1, ascii_unidade, 1'b0}, {1'b1, ascii_dezena, 1'b0}, 
-                            {1'b1, 8'h20, 1'b0}, {1'b1, 8'h3A, 1'b0}, {1'b1, 8'h74, 1'b0}, 
-                            {1'b1, 8'h6E, 1'b0}, {1'b1, 8'h69, 1'b0}, {1'b1, 8'h6F, 1'b0}, {1'b1, 8'h50, 1'b0}, 
-                            {1'b1, 8'h20, 1'b0}, {1'b1, 8'h74, 1'b0}, {1'b1, 8'h65, 1'b0}, {1'b1, 8'h53, 1'b0}, 
-                            {1'b1, 8'h20, 1'b0}, {1'b1, 8'h6F, 1'b0}, {1'b1, 8'h76, 1'b0}, {1'b1, 8'h6F, 1'b0}, 
-                            {1'b1, 8'h4E, 1'b0}};
 
     logic uart_clk;
 
