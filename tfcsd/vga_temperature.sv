@@ -53,7 +53,7 @@ module vga_temperature #(
         .clk_out(graph_clk)
     );
 
-
+    // Shift reg para as amostras do gráfico
     logic [11:0] shift_reg [0:GRAPH_WIDTH-1];
 
     genvar i;
@@ -66,7 +66,7 @@ module vga_temperature #(
         end
     endgenerate
 
-    // Same Shift Reg Logic for the first and last registers
+    // Mesma lógica para primeiro e último regs
     always_ff @(posedge graph_clk or posedge reset) begin
         if(reset) begin
             shift_reg[0] <= '0;
@@ -78,6 +78,7 @@ module vga_temperature #(
         end
     end
 
+    // Coordenadas x e y de cada ponto
     logic [9:0] x_points [0:GRAPH_WIDTH-1];    
     logic [9:0] y_points [0:GRAPH_WIDTH-1];
     genvar j;
@@ -127,13 +128,12 @@ module vga_temperature #(
     assign vga_vs_comb = ~((v_count >= V_DISPLAY + V_FP) && (v_count <  V_DISPLAY + V_FP + V_SYNC));
 
     
-    // posicao objeto
-    //logic [9:0] X_TMP, Y_INFO;
     logic frame_tick;
 
     assign frame_tick = pix_clk && (h_count == 10'd0) && (v_count == V_DISPLAY);
 
     // =================================================
+    // DÍGITOS DINÂMICOS PARA MOSTRAR
     logic [3:0] temperatura_dezena;
     logic [3:0] temperatura_unidade;
     logic [3:0] temperatura_decimo;
@@ -319,12 +319,14 @@ module vga_temperature #(
         .matrix(matrix_status)
     );
 
+    // Overlay por cima de toda a tela, com o texto estático
     logic [0:479] matrix_overlay [0:639];
 
     initial begin
         $readmemb("zeros_rectangle.txt", matrix_overlay);
     end
 
+    // Pontos do gráfico
     logic [GRAPH_WIDTH-1:0] in_graph;
     genvar k;
     generate
@@ -334,6 +336,7 @@ module vga_temperature #(
         end
     endgenerate
 
+    // Lógica para os objetos mutáveis (números no rodapé)
     logic in_object;
     always_comb begin
         // TEMPERATURA ATUAL 
@@ -465,36 +468,12 @@ module vga_temperature #(
     logic in_overlay;
     assign in_overlay = matrix_overlay[h_count][v_count];
 
+    // Cor do rodapé
     logic in_footnote;
     assign in_footnote = (v_count >= LOWER_LIMIT);
     
-    // always_ff @(posedge clock or posedge reset) begin
-    //     if (reset) begin
-    //         X_TMP <= X_TMP[9:0];
-    //         Y_INFO <= Y_INFO[9:0];
-    //     end else if (frame_tick) begin
-    //         if (left_qq) begin
-    //             if (X_TMP >= 1) X_TMP <= X_TMP - 10'd1;
-    //             else X_TMP <= 10'd0;
-    //         end 
-    //         else if (right_qq) begin
-    //             if (X_TMP + SIZE <= H_DISPLAY - 1) X_TMP <= X_TMP + 10'd1;
-    //             else X_TMP <= H_DISPLAY[9:0] - SIZE[9:0];
-    //         end
-
-    //         if (up_qq) begin
-    //             if (Y_INFO >= 1) Y_INFO <= Y_INFO - 10'd1;
-    //             else Y_INFO <= 10'd0;
-    //         end else if (down_qq) begin
-    //             if (Y_INFO + SIZE <= V_DISPLAY - 1) Y_INFO <= Y_INFO + 10'd1;
-    //             else Y_INFO <= V_DISPLAY[9:0] - SIZE[9:0];
-    //         end
-    //     end
-    // end
 
     // Cor
-    
-
     logic display_time;
     assign display_time = (h_count < H_DISPLAY) && (v_count < V_DISPLAY);
 

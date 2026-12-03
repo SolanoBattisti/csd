@@ -39,19 +39,7 @@ module uart_msg #(
     assign ascii_seg_dez = ({4'h0, seg_dez}) + 8'h30;
     assign ascii_seg_uni = ({4'h0, seg_uni}) + 8'h30;
 
-    // logic [7:0] ascii_01;
-    // logic [7:0] ascii_02;
-    // logic [7:0] ascii_03;
-    // logic [7:0] ascii_04;
-    // logic [7:0] ascii_05;
-    // logic [7:0] ascii_06;
 
-    // assign ascii_01 = (status=2'd0) ? 8'h20 : (status=2'd1) ? 8'h4E : 8'h41;
-    // assign ascii_02 = (status=2'd0) ? 8'h4E : (status=2'd1) ? 8'h4F : 8'h42;
-    // assign ascii_03 = (status=2'd0) ? 8'h43 : (status=2'd1) ? 8'h52 : 8'h41;
-    // assign ascii_04 = (status=2'd0) ? 8'h49 : (status=2'd1) ? 8'h4D : 8'h49;
-    // assign ascii_05 = (status=2'd0) ? 8'h4D : (status=2'd1) ? 8'h41 : 8'h58;
-    // assign ascii_06 = (status=2'd0) ? 8'h41 : (status=2'd1) ? 8'h4C : 8'h4F;
 
     logic [WIDTH_MSG-1:0] full_tx_data;
 

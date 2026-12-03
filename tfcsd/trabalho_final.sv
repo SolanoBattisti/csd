@@ -83,7 +83,6 @@ module trabalho_final (
 
 
     // ===================================================================================================
-    // DAQUI PRA BAIXO É TUDO DISPLAY
 
     // Clock para o contador do display, 1kHz
     logic clk_cont;
@@ -126,7 +125,7 @@ module trabalho_final (
     );
 
     // ===================================================================================================
-    // MOSTRANDO TEMPO NO DISPLAY
+    // DÍGITOS DO TEMPO
 
     logic [3:0] minutos_dezena;
     logic [3:0] minutos_unidade;
@@ -140,7 +139,7 @@ module trabalho_final (
     end
 
     // ===================================================================================================
-    // MOSTRANDO TEMPERATURA NO DISPLAY
+    // DÍGITOS TEMPERATURA
 
     logic [3:0] temperatura_dezena;
     logic [3:0] temperatura_unidade;
@@ -155,7 +154,7 @@ module trabalho_final (
     );
 
     // ===================================================================================================
-    // MOSTRANDO SET POINT NO DISPLAY
+    // DÍGITOS SET POINT
 
     logic [3:0] set_point_dezena;
     logic [3:0] set_point_unidade;
@@ -163,15 +162,16 @@ module trabalho_final (
     assign set_point_unidade = (set_point >> 4) % 10;
 
     // ===================================================================================================
-
+    // MENSAGENS NO DISPLAY
+    // quEntE / dEntro / Frio
 
     always_comb begin
         case(cont)
             3'd0: display = (status==QUENTE) ? 7'b0110000 : (status==DENTRO) ? 7'b1100010 : 7'b0000001; // E | o | O
-            3'd1: display = (status==QUENTE) ? 7'b1110000 : (status==DENTRO) ? 7'b1111010 : 7'b1101111; // t | r | I
+            3'd1: display = (status==QUENTE) ? 7'b1110000 : (status==DENTRO) ? 7'b1111010 : 7'b1101111; // t | r | i
             3'd2: display = (status==QUENTE) ? 7'b1101010 : (status==DENTRO) ? 7'b1110000 : 7'b1111010; // n | t | r
             3'd3: display = (status==QUENTE) ? 7'b0110000 : (status==DENTRO) ? 7'b1101010 : 7'b0111000; // E | n | F
-            3'd4: display = (status==QUENTE) ? 7'b1100011 : (status==DENTRO) ? 7'b0110000 : 7'b1111111; // u | e | 
+            3'd4: display = (status==QUENTE) ? 7'b1100011 : (status==DENTRO) ? 7'b0110000 : 7'b1111111; // u | E | 
             3'd5: display = (status==QUENTE) ? 7'b0001100 : (status==DENTRO) ? 7'b1000010 : 7'b1111111; // q | d |
             3'd6: display = 7'b1111111;
             3'd7: display = 7'b1111111;
