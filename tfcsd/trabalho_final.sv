@@ -196,6 +196,8 @@ module trabalho_final (
         status_before <= status;
     end
 
+    logic tx_data_status;
+    logic tx_done_status;
     uart_msg #(.MSG_TYPE(4)) uart_msg_status (
         .clock(clock),
         .reset(reset),
@@ -208,10 +210,12 @@ module trabalho_final (
         .seg_dez(segundos_dezena),
         .seg_uni(segundos_unidade),
         .start_uart(subida_rec),
-        .tx_data(tx_data),
-        .tx_done(tx_done)
+        .tx_data(tx_data_status),
+        .tx_done(tx_done_status)
     );
 
+    logic tx_data_setpoint;
+    logic tx_done_setpoint;
     uart_msg #(.MSG_TYPE(1)) uart_msg_setpoint (
         .clock(clock),
         .reset(reset),
@@ -224,8 +228,8 @@ module trabalho_final (
         .seg_dez(segundos_dezena),
         .seg_uni(segundos_unidade),
         .start_uart(subida_rec),
-        .tx_data(tx_data),
-        .tx_done(tx_done)
+        .tx_data(tx_data_setpoint),
+        .tx_done(tx_done_setpoint)
     );
     
 
@@ -254,6 +258,8 @@ module trabalho_final (
         end
     end
 
+    logic tx_data_max;
+    logic tx_done_max;
     uart_msg #(.MSG_TYPE(2)) uart_msg_max (
         .clock(clock),
         .reset(reset),
@@ -266,10 +272,12 @@ module trabalho_final (
         .seg_dez(segundos_dezena),
         .seg_uni(segundos_unidade),
         .start_uart(new_max),
-        .tx_data(tx_data),
-        .tx_done(tx_done)
+        .tx_data(tx_data_max),
+        .tx_done(tx_done_max)
     );
 
+    logic tx_data_min;
+    logic tx_done_min;
     uart_msg #(.MSG_TYPE(3)) uart_msg_min (
         .clock(clock),
         .reset(reset),
@@ -282,11 +290,12 @@ module trabalho_final (
         .seg_dez(segundos_dezena),
         .seg_uni(segundos_unidade),
         .start_uart(new_min),
-        .tx_data(tx_data),
-        .tx_done(tx_done)
+        .tx_data(tx_data_min),
+        .tx_done(tx_done_min)
     );
 
-
+    assign tx_data = tx_data_status & tx_data_setpoint & tx_data_max & tx_data_min;
+    assign tx_done = tx_done_status | tx_done_setpoint | tx_done_max | tx_done_min;
 
 
     vga_temperature teste (
