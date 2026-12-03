@@ -5,13 +5,14 @@ module trabalho_final (
     input logic ps2_clk,
     input logic ps2_data,
 
-    inout logic sda,
+    inout wire sda,
     output logic scl,
+    output logic sensor_good,
 
     output logic tx_data,
     output logic tx_done,
 
-    output logic [7:0] display,
+    output logic [6:0] display,
     output logic [7:0] display_en,
 
     output logic [3:0] color_red,
@@ -64,13 +65,13 @@ module trabalho_final (
     assign lower_hyst = set_point - 12'b000000010000;
 
     
-    typedef enum logic [1:0] { HOT, NORMAL, COLD } status_type;
+    typedef enum logic [1:0] { QUENTE = 2'd0, DENTRO = 2'd1, FRIO = 2'd2 } status_type;
     status_type status;
 
     always_comb begin
-        if ( temp_data > upper_hyst ) status = HOT;
-        else if ( temp_data < lower_hyst ) status = COLD;
-        else status = NORMAL;
+        if ( temp_data > upper_hyst ) status = QUENTE;
+        else if ( temp_data < lower_hyst ) status = FRIO;
+        else status = DENTRO;
     end
     // ===================================================================================================
     
@@ -109,85 +110,8 @@ module trabalho_final (
     assign display_en = reset ? 8'b11111111 : ~display_en_inverted; // Inverte saída do decoder pois display_en é ativo baixo
     
     // ===================================================================================================
-    // MOSTRANDO TEMPERATURA NO DISPLAY
-
-    logic [21:0] pre_temp;
-    assign pre_temp = (temp_data * 100);
-
-    logic [21:0] temperature;
-    assign temperature = pre_temp >> 4;
-
-    logic [3:0] temperatura_dezena;
-    logic [3:0] temperatura_unidade;
-    logic [3:0] temperatura_decimo;
-    logic [3:0] temperatura_centesimo;
-    always_comb begin 
-        temperatura_dezena = (temperature / 1000) % 10;
-        temperatura_unidade = (temperature / 100) % 10;
-        temperatura_decimo = (temperature / 10) % 10;
-        temperatura_centesimo = (temperature % 10);
-    end
-
-    // ===================================================================================================
-    // MOSTRANDO STATUS NO DISPLAY
-
-    logic [3:0] display_status;
-    always_comb begin
-        case(status)
-            HOT: display_status = 4'd11;
-            NORMAL: display_status = 4'd12;
-            COLD: display_status = 4'd13;
-            default: display_status = 4'd15;
-        endcase
-    end
-
-    // ===================================================================================================
-    // MOSTRANDO SET POINT NO DISPLAY
-
-    logic [3:0] set_point_dezena;
-    logic [3:0] set_point_unidade;
-    assign set_point_dezena = ((set_point >> 4)/10)%10;
-    assign set_point_unidade = (set_point >> 4) % 10;
-
-    // ===================================================================================================
-
-
-    logic [3:0] display_mux;
-    always_comb begin
-        case(cont)
-            3'd0: display_mux = temperatura_centesimo;
-            3'd1: display_mux = temperatura_decimo;
-            3'd2: display_mux = temperatura_unidade;
-            3'd3: display_mux = temperatura_dezena;
-            3'd4: display_mux = display_status;
-            3'd5: display_mux = display_status;
-            3'd6: display_mux = set_point_unidade;
-            3'd7: display_mux = set_point_dezena;
-        endcase
-    end
-
-    assign display[7] = (cont == 4'd2) ? 1'b0 : 1'b1;
-
-    // Decodificação em segmentos
-    bin_to_display bin_to_display_inst (
-        .in(display_mux),
-        .display(display[6:0])
-    );
-
-    logic subida_rec;
-    detector_de_borda borda_rec (
-        .clock(clock),
-        .data(rec_set_point),
-        .subida(subida_rec),
-        .descida()
-    );
-
-    logic [7:0] ascii_dezena;
-    assign ascii_dezena = ({4'h0, set_point_dezena}) + 8'h30;
-
-    logic [7:0] ascii_unidade;
-    assign ascii_unidade = ({4'h0, set_point_unidade}) + 8'h30;
-
+    // CONTANDO TEMPO
+    
     logic clk_1hz;
     divisor_clock #(.DIVISOR(100_000_000), .DUTY_CYCLE(50) ) divisor_clock_1hz_inst (
         .clk_in(clock),
@@ -201,28 +125,163 @@ module trabalho_final (
         .cont(cont_time)
     );
 
+    // ===================================================================================================
+    // MOSTRANDO TEMPO NO DISPLAY
 
-    logic [11:0] max_temp;
-    logic [11:0] min_temp;
+    logic [3:0] minutos_dezena;
+    logic [3:0] minutos_unidade;
+    logic [3:0] segundos_dezena;
+    logic [3:0] segundos_unidade;
+    always_comb begin
+        minutos_dezena = cont_time / 600;
+        minutos_unidade = (cont_time / 60) % 10;
+        segundos_dezena = (cont_time % 60) / 10;
+        segundos_unidade = (cont_time % 10);
+    end
 
-    always_ff @(posedge clock or posedge reset) begin
-        if (reset) begin
-            max_temp = '0;
-            min_temp = 12'd2047;
-        end
-        else if(cont_time > 16'd4) begin
-            if (temp_data > max_temp) max_temp <= temp_data;
-            if (temp_data < min_temp) min_temp <= temp_data;
-        end
+    // ===================================================================================================
+    // MOSTRANDO TEMPERATURA NO DISPLAY
+
+    logic [3:0] temperatura_dezena;
+    logic [3:0] temperatura_unidade;
+    logic [3:0] temperatura_decimo;
+    logic [3:0] temperatura_centesimo;
+    temp_to_digits digits_temp (
+        .temp(temp_data),
+        .dezena(temperatura_dezena),
+        .unidade(temperatura_unidade),
+        .decimo(temperatura_decimo),
+        .centesimo(temperatura_centesimo)
+    );
+
+    // ===================================================================================================
+    // MOSTRANDO SET POINT NO DISPLAY
+
+    logic [3:0] set_point_dezena;
+    logic [3:0] set_point_unidade;
+    assign set_point_dezena = ((set_point >> 4)/10)%10;
+    assign set_point_unidade = (set_point >> 4) % 10;
+
+    // ===================================================================================================
+
+
+    always_comb begin
+        case(cont)
+            3'd0: display = (status==QUENTE) ? 7'b0110000 : (status==DENTRO) ? 7'b1100010 : 7'b0000001; // E | o | O
+            3'd1: display = (status==QUENTE) ? 7'b1110000 : (status==DENTRO) ? 7'b1111010 : 7'b1101111; // t | r | I
+            3'd2: display = (status==QUENTE) ? 7'b1101010 : (status==DENTRO) ? 7'b1110000 : 7'b1111010; // n | t | r
+            3'd3: display = (status==QUENTE) ? 7'b0110000 : (status==DENTRO) ? 7'b1101010 : 7'b0111000; // E | n | F
+            3'd4: display = (status==QUENTE) ? 7'b1100011 : (status==DENTRO) ? 7'b0110000 : 7'b1111111; // u | e | 
+            3'd5: display = (status==QUENTE) ? 7'b0001100 : (status==DENTRO) ? 7'b1000010 : 7'b1111111; // q | d |
+            3'd6: display = 7'b1111111;
+            3'd7: display = 7'b1111111;
+        endcase
     end
 
 
-    uart_msg #(.MSG_TYPE(1)) uart_msg_inst (
+    logic subida_rec;   // Reconhece novo set point recebido e envia pra uart
+    detector_de_borda borda_rec (
+        .clock(clock),
+        .data(rec_set_point),
+        .subida(subida_rec),
+        .descida()
+    );
+
+
+    logic [2:0] status_before;
+    logic change_status;
+    always_ff @(posedge clock) begin
+        if(status_before != status) change_status <= 1'b1;
+        else change_status <= 1'b0;
+        status_before <= status;
+    end
+
+    uart_msg #(.MSG_TYPE(4)) uart_msg_status (
         .clock(clock),
         .reset(reset),
-        .ascii_dezena(ascii_dezena),
-        .ascii_unidade(ascii_unidade),
+        .dezena('0),
+        .unidade('0),
+        .decimo('0),
+        .centesimo('0),
+        .min_dez(minutos_dezena),
+        .min_uni(minutos_unidade),
+        .seg_dez(segundos_dezena),
+        .seg_uni(segundos_unidade),
         .start_uart(subida_rec),
+        .tx_data(tx_data),
+        .tx_done(tx_done)
+    );
+
+    uart_msg #(.MSG_TYPE(1)) uart_msg_setpoint (
+        .clock(clock),
+        .reset(reset),
+        .dezena(set_point_dezena),
+        .unidade(set_point_unidade),
+        .decimo('0),
+        .centesimo('0),
+        .min_dez(minutos_dezena),
+        .min_uni(minutos_unidade),
+        .seg_dez(segundos_dezena),
+        .seg_uni(segundos_unidade),
+        .start_uart(subida_rec),
+        .tx_data(tx_data),
+        .tx_done(tx_done)
+    );
+    
+
+
+    logic [11:0] max_temp;
+    logic [11:0] min_temp;
+    logic new_max;
+    logic new_min;
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset) begin
+            max_temp <= '0;
+            min_temp <= 12'd2047;
+        end
+        else if(cont_time > 16'd1) begin
+            if (temp_data > max_temp) begin
+                new_max <= 1'b1;
+                max_temp <= temp_data;
+            end
+            else new_max <= 1'b0;
+            if (temp_data < min_temp) begin
+                new_min <= 1'b1;
+                min_temp <= temp_data;
+            end
+            else new_min <= 1'b0;
+        end
+    end
+
+    uart_msg #(.MSG_TYPE(2)) uart_msg_max (
+        .clock(clock),
+        .reset(reset),
+        .dezena(temperatura_dezena),
+        .unidade(temperatura_unidade),
+        .decimo(temperatura_decimo),
+        .centesimo(temperatura_centesimo),
+        .min_dez(minutos_dezena),
+        .min_uni(minutos_unidade),
+        .seg_dez(segundos_dezena),
+        .seg_uni(segundos_unidade),
+        .start_uart(new_max),
+        .tx_data(tx_data),
+        .tx_done(tx_done)
+    );
+
+    uart_msg #(.MSG_TYPE(3)) uart_msg_min (
+        .clock(clock),
+        .reset(reset),
+        .dezena(temperatura_dezena),
+        .unidade(temperatura_unidade),
+        .decimo(temperatura_decimo),
+        .centesimo(temperatura_centesimo),
+        .min_dez(minutos_dezena),
+        .min_uni(minutos_unidade),
+        .seg_dez(segundos_dezena),
+        .seg_uni(segundos_unidade),
+        .start_uart(new_min),
         .tx_data(tx_data),
         .tx_done(tx_done)
     );
@@ -233,5 +292,8 @@ module trabalho_final (
     vga_temperature teste (
         .*
     );
+
+    assign sensor_good = (temperatura_decimo != 4'd9) & (temperatura_centesimo != 4'd3) 
+                                                      & (temp_data < 12'd640);
 
 endmodule

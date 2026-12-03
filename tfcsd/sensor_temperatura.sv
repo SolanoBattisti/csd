@@ -1,7 +1,7 @@
 module sensor_temperatura (
     input logic clock,
     input logic reset,
-    inout logic sda,
+    inout wire sda,
     output logic scl,
     output logic [11:0] temp_data
 );

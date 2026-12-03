@@ -7,6 +7,7 @@ module vga_temperature #(
     input logic [11:0] max_temp,
     input logic [11:0] min_temp,
     input logic [11:0] set_point,
+    input logic [15:0] cont_time,
     output logic [3:0] color_red,
     output logic [3:0] color_green,
     output logic [3:0] color_blue,
@@ -26,23 +27,25 @@ module vga_temperature #(
     localparam int V_BP = 33;
     localparam int V_TOTAL = V_DISPLAY + V_FP + V_SYNC + V_BP;  // 525
 
-    // Objeto
-    localparam int SIZE = 10; 
-    localparam int X1 = 8*(H_DISPLAY-SIZE)/9;
-    localparam int Y1 = 8*(V_DISPLAY-SIZE)/9;
+    // Coordenadas do texto no rodapé
+    localparam int X_TMP = 8*(H_DISPLAY)/10;
 
-    localparam int X2 = 5*(H_DISPLAY-SIZE)/9;
+    localparam int X_MIN = 6*(H_DISPLAY)/10;
 
-    localparam int X3 = 3*(H_DISPLAY-SIZE)/9;
+    localparam int X_MAX = 4*(H_DISPLAY)/10;
 
-    localparam int X4 = (H_DISPLAY-SIZE)/9;
+    localparam int X_SET = 2*(H_DISPLAY)/10;
 
-    localparam int YP = 8*(V_DISPLAY-SIZE)/9 + 8;
+    localparam int Y_INFO = V_DISPLAY-36;
+
+    localparam int YP = Y_INFO+8;
 
     // ==============================================================================
     //  GRÁFICO
 
-    localparam int LOWER_LIMIT = 5*(V_DISPLAY-SIZE)/6 + 1;
+    localparam int LOWER_LIMIT = 5*(V_DISPLAY)/6 + 1;
+    localparam int X_TIME = H_DISPLAY-44;
+    localparam int Y_TIME = LOWER_LIMIT - 15;
 
     logic graph_clk;
     divisor_clock #(.DIVISOR(50_000_000), .DUTY_CYCLE(50) ) graph_clk_inst (     // 2 Hz
@@ -125,7 +128,7 @@ module vga_temperature #(
 
     
     // posicao objeto
-    //logic [9:0] X1, Y1;
+    //logic [9:0] X_TMP, Y_INFO;
     logic frame_tick;
 
     assign frame_tick = pix_clk && (h_count == 10'd0) && (v_count == V_DISPLAY);
@@ -166,6 +169,23 @@ module vga_temperature #(
         .decimo(min_decimo),
         .centesimo(min_centesimo)
     );
+
+    logic [3:0] set_point_dezena;
+    logic [3:0] set_point_unidade;
+    assign set_point_dezena = ((set_point >> 4)/10)%10;
+    assign set_point_unidade = (set_point >> 4) % 10;
+
+
+    logic [3:0] minutos_dezena;
+    logic [3:0] minutos_unidade;
+    logic [3:0] segundos_dezena;
+    logic [3:0] segundos_unidade;
+    always_comb begin
+        minutos_dezena = cont_time / 600;
+        minutos_unidade = (cont_time / 60) % 10;
+        segundos_dezena = (cont_time % 60) / 10;
+        segundos_unidade = (cont_time % 10);
+    end
     // ===================================================
 
     logic [11:0] upper_hyst;
@@ -254,6 +274,56 @@ module vga_temperature #(
         .matrix(matrix_min4)
     );
 
+    logic [0:9][0:9] matrix_set1;
+    bin_to_vga bin_to_vga_set1 (
+        .number(set_point_dezena),
+        .matrix(matrix_set1)
+    );
+
+    logic [0:9][0:9] matrix_set2;
+    bin_to_vga bin_to_vga_set2 (
+        .number(set_point_unidade),
+        .matrix(matrix_set2)
+    );
+
+    logic [0:9][0:9] matrix_time1;
+    bin_to_vga bin_to_vga_time1 (
+        .number(minutos_dezena),
+        .matrix(matrix_time1)
+    );
+
+    logic [0:9][0:9] matrix_time2;
+    bin_to_vga bin_to_vga_time2 (
+        .number(minutos_unidade),
+        .matrix(matrix_time2)
+    );
+
+    logic [0:9][0:9] matrix_time3;
+    bin_to_vga bin_to_vga_time3 (
+        .number(segundos_dezena),
+        .matrix(matrix_time3)
+    );
+
+    logic [0:9][0:9] matrix_time4;
+    bin_to_vga bin_to_vga_time4 (
+        .number(segundos_unidade),
+        .matrix(matrix_time4)
+    );
+
+    logic [1:0] status;
+    assign status = (temp_data>upper_hyst) ? 2'd0 : (temp_data<lower_hyst) ? 2'd2 : 2'd1;
+
+    logic [0:9] matrix_status [0:45];
+    status_to_vga status_to_vga_inst (
+        .status(status),
+        .matrix(matrix_status)
+    );
+
+    logic [0:479] matrix_overlay [0:639];
+
+    initial begin
+        $readmemb("zeros_rectangle.txt", matrix_overlay);
+    end
 
     logic [GRAPH_WIDTH-1:0] in_graph;
     genvar k;
@@ -267,114 +337,157 @@ module vga_temperature #(
     logic in_object;
     always_comb begin
         // TEMPERATURA ATUAL 
-        if ((h_count >= X1 + 19) && (h_count < X1 + 21) && // ponto
+        if ((h_count >= X_TMP + 19) && (h_count < X_TMP + 21) && // ponto
             (v_count >= YP) && (v_count < YP + 2)) begin
 
             in_object = 1'b1;
         end
-        else if ((h_count >= X1) && (h_count < X1 + 10) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_TMP) && (h_count < X_TMP + 10) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_temperatura1[h_count-X1][v_count-Y1];
+            in_object = matrix_temperatura1[h_count-X_TMP][v_count-Y_INFO];
         end
-        else if ((h_count >= X1 + 9) && (h_count < X1 + 19) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_TMP + 9) && (h_count < X_TMP + 19) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_temperatura2[h_count-(X1+9)][v_count-Y1];
+            in_object = matrix_temperatura2[h_count-(X_TMP+9)][v_count-Y_INFO];
         end
-        else if ((h_count >= X1 + 20) && (h_count < X1 + 30) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_TMP + 20) && (h_count < X_TMP + 30) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_temperatura3[h_count-(X1+20)][v_count-Y1];
+            in_object = matrix_temperatura3[h_count-(X_TMP+20)][v_count-Y_INFO];
         end
-        else if ((h_count >= X1 + 29) && (h_count < X1 + 39) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_TMP + 29) && (h_count < X_TMP + 39) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_temperatura4[h_count-(X1+29)][v_count-Y1];
+            in_object = matrix_temperatura4[h_count-(X_TMP+29)][v_count-Y_INFO];
         end
         
 
         // TEMPERATURA MINIMA
-        else if ((h_count >= X2 + 19) && (h_count < X2 + 21) && // ponto
+        else if ((h_count >= X_MIN + 19) && (h_count < X_MIN + 21) && // ponto
             (v_count >= YP) && (v_count < YP + 2)) begin
 
             in_object = 1'b1;
         end
-        else if ((h_count >= X2) && (h_count < X2 + 10) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MIN) && (h_count < X_MIN + 10) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_min1[h_count-X2][v_count-Y1];
+            in_object = matrix_min1[h_count-X_MIN][v_count-Y_INFO];
         end
-        else if ((h_count >= X2 + 9) && (h_count < X2 + 19) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MIN + 9) && (h_count < X_MIN + 19) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_min2[h_count-(X2+9)][v_count-Y1];
+            in_object = matrix_min2[h_count-(X_MIN+9)][v_count-Y_INFO];
         end
-        else if ((h_count >= X2 + 20) && (h_count < X2 + 30) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MIN + 20) && (h_count < X_MIN + 30) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_min3[h_count-(X2+20)][v_count-Y1];
+            in_object = matrix_min3[h_count-(X_MIN+20)][v_count-Y_INFO];
         end
-        else if ((h_count >= X2 + 29) && (h_count < X2 + 39) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MIN + 29) && (h_count < X_MIN + 39) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_min4[h_count-(X2+29)][v_count-Y1];
+            in_object = matrix_min4[h_count-(X_MIN+29)][v_count-Y_INFO];
         end
         
 
         // TEMPERATURA MAXIMA
-        else if ((h_count >= X3 + 19) && (h_count < X3 + 21) && // ponto
+        else if ((h_count >= X_MAX + 19) && (h_count < X_MAX + 21) && // ponto
             (v_count >= YP) && (v_count < YP + 2)) begin
 
             in_object = 1'b1;
         end
-        else if ((h_count >= X3) && (h_count < X3 + 10) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MAX) && (h_count < X_MAX + 10) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_max1[h_count-X3][v_count-Y1];
+            in_object = matrix_max1[h_count-X_MAX][v_count-Y_INFO];
         end
-        else if ((h_count >= X3 + 9) && (h_count < X3 + 19) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MAX + 9) && (h_count < X_MAX + 19) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_max2[h_count-(X3+9)][v_count-Y1];
+            in_object = matrix_max2[h_count-(X_MAX+9)][v_count-Y_INFO];
         end
-        else if ((h_count >= X3 + 20) && (h_count < X3 + 30) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MAX + 20) && (h_count < X_MAX + 30) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_max3[h_count-(X3+20)][v_count-Y1];
+            in_object = matrix_max3[h_count-(X_MAX+20)][v_count-Y_INFO];
         end
-        else if ((h_count >= X3 + 29) && (h_count < X3 + 39) && 
-            (v_count >= Y1) && (v_count < Y1 + 10)) begin
+        else if ((h_count >= X_MAX + 29) && (h_count < X_MAX + 39) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
 
-            in_object = matrix_max4[h_count-(X3+29)][v_count-Y1];
+            in_object = matrix_max4[h_count-(X_MAX+29)][v_count-Y_INFO];
+        end
+
+        // SET POINT
+        else if ((h_count >= X_SET) && (h_count < X_SET + 10) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
+
+            in_object = matrix_set1[h_count-X_SET][v_count-Y_INFO];
+        end
+        else if ((h_count >= X_SET + 9) && (h_count < X_SET + 19) && 
+            (v_count >= Y_INFO) && (v_count < Y_INFO + 10)) begin
+
+            in_object = matrix_set2[h_count-(X_SET+9)][v_count-Y_INFO];
+        end
+
+        // RELOGIO
+        else if ((h_count >= X_TIME) && (h_count < X_TIME+10) && 
+            (v_count >= Y_TIME) && (v_count < Y_TIME + 10)) begin
+
+            in_object = matrix_time1[h_count-(X_TIME)][v_count-Y_TIME];
+        end
+        else if ((h_count >= X_TIME + 9) && (h_count < X_TIME + 19) && 
+            (v_count >= Y_TIME) && (v_count < Y_TIME + 10)) begin
+
+            in_object = matrix_time2[h_count-(X_TIME+9)][v_count-Y_TIME];
+        end
+        else if ((h_count >= X_TIME + 20) && (h_count < X_TIME + 30) && 
+            (v_count >= Y_TIME) && (v_count < Y_TIME + 10)) begin
+
+            in_object = matrix_time3[h_count-(X_TIME+20)][v_count-Y_TIME];
+        end
+        else if ((h_count >= X_TIME + 29) && (h_count < X_TIME + 39) && 
+            (v_count >= Y_TIME) && (v_count < Y_TIME + 10)) begin
+
+            in_object = matrix_time4[h_count-(X_TIME+29)][v_count-Y_TIME];
+        end
+
+        else if ((h_count >= 322) && (h_count < 322 + 46) && 
+            (v_count >= Y_TIME) && (v_count < Y_TIME + 10)) begin
+
+            in_object = matrix_status[h_count-322][v_count-Y_TIME];
         end
         
         else in_object = |in_graph;
     end
+
+    logic in_overlay;
+    assign in_overlay = matrix_overlay[h_count][v_count];
 
     logic in_footnote;
     assign in_footnote = (v_count >= LOWER_LIMIT);
     
     // always_ff @(posedge clock or posedge reset) begin
     //     if (reset) begin
-    //         X1 <= X1[9:0];
-    //         Y1 <= Y1[9:0];
+    //         X_TMP <= X_TMP[9:0];
+    //         Y_INFO <= Y_INFO[9:0];
     //     end else if (frame_tick) begin
     //         if (left_qq) begin
-    //             if (X1 >= 1) X1 <= X1 - 10'd1;
-    //             else X1 <= 10'd0;
+    //             if (X_TMP >= 1) X_TMP <= X_TMP - 10'd1;
+    //             else X_TMP <= 10'd0;
     //         end 
     //         else if (right_qq) begin
-    //             if (X1 + SIZE <= H_DISPLAY - 1) X1 <= X1 + 10'd1;
-    //             else X1 <= H_DISPLAY[9:0] - SIZE[9:0];
+    //             if (X_TMP + SIZE <= H_DISPLAY - 1) X_TMP <= X_TMP + 10'd1;
+    //             else X_TMP <= H_DISPLAY[9:0] - SIZE[9:0];
     //         end
 
     //         if (up_qq) begin
-    //             if (Y1 >= 1) Y1 <= Y1 - 10'd1;
-    //             else Y1 <= 10'd0;
+    //             if (Y_INFO >= 1) Y_INFO <= Y_INFO - 10'd1;
+    //             else Y_INFO <= 10'd0;
     //         end else if (down_qq) begin
-    //             if (Y1 + SIZE <= V_DISPLAY - 1) Y1 <= Y1 + 10'd1;
-    //             else Y1 <= V_DISPLAY[9:0] - SIZE[9:0];
+    //             if (Y_INFO + SIZE <= V_DISPLAY - 1) Y_INFO <= Y_INFO + 10'd1;
+    //             else Y_INFO <= V_DISPLAY[9:0] - SIZE[9:0];
     //         end
     //     end
     // end
@@ -400,19 +513,19 @@ module vga_temperature #(
                 color_red   <= 4'h0;
                 color_green <= 4'h0;
                 color_blue  <= 4'h0;
-            end else if (in_object) begin       // objeto: branco
+            end else if (in_object || in_overlay) begin
                 color_red   <= 4'h2;
                 color_green <= 4'h2;
                 color_blue  <= 4'h2;
-            end else if (in_hyst_lines) begin
-                color_red   <= 4'hE;
-                color_green <= 4'h6;
-                color_blue  <= 4'hA;
             end else if (in_footnote) begin
                 color_red   <= 4'h6;
                 color_green <= 4'hC;
                 color_blue  <= 4'hE; 
-            end else begin                      // fundo: azul escuro
+            end else if (in_hyst_lines) begin
+                color_red   <= 4'hE;
+                color_green <= 4'h6;
+                color_blue  <= 4'hA;
+            end else begin 
                 color_red   <= 4'hD;
                 color_green <= 4'hD;
                 color_blue  <= 4'hD;
